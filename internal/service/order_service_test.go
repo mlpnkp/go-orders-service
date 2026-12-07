@@ -155,6 +155,7 @@ func TestOrderServiceCreate(t *testing.T) {
 		{name: "too many items", items: keyboards(101), wantField: "items"},
 		{name: "empty name", items: []order.Item{{Name: "", Quantity: 1, Price: 1}}, wantField: "items[0].name"},
 		{name: "blank name", items: []order.Item{keyboard(), {Name: "  ", Quantity: 1, Price: 1}}, wantField: "items[1].name"},
+		{name: "name with NUL", items: []order.Item{{Name: "a\x00b", Quantity: 1, Price: 1}}, wantField: "items[0].name"},
 		{name: "zero quantity", items: []order.Item{{Name: "Mouse", Quantity: 0, Price: 1}}, wantField: "items[0].quantity"},
 		{name: "negative quantity", items: []order.Item{{Name: "Mouse", Quantity: -2, Price: 1}}, wantField: "items[0].quantity"},
 		{name: "zero price", items: []order.Item{{Name: "Mouse", Quantity: 1, Price: 0}}, wantField: "items[0].price"},

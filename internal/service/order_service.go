@@ -113,6 +113,8 @@ func validateItem(i int, item order.Item) error {
 	switch {
 	case strings.TrimSpace(item.Name) == "":
 		return &order.ValidationError{Field: fmt.Sprintf("items[%d].name", i), Reason: "must not be empty"}
+	case strings.ContainsRune(item.Name, 0):
+		return &order.ValidationError{Field: fmt.Sprintf("items[%d].name", i), Reason: "must not contain the NUL character"}
 	case item.Quantity <= 0:
 		return &order.ValidationError{Field: fmt.Sprintf("items[%d].quantity", i), Reason: "must be greater than 0"}
 	case item.Price <= 0:

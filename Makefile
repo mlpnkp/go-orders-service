@@ -4,7 +4,7 @@ TEST_DATABASE_URL ?= postgres://orders:orders@localhost:5432/orders_test?sslmode
 GOOSE = go run github.com/pressly/goose/v3/cmd/goose@v3.24.1
 
 run:
-	set -a; . ./.env; set +a; go run ./cmd/api
+	if [ -f .env ]; then set -a; . ./.env; set +a; fi; go run ./cmd/api
 
 build:
 	go build ./...
@@ -43,7 +43,7 @@ db-down:
 	docker compose down
 
 migrate-down:
-	set -a; . ./.env; set +a; $(GOOSE) -dir migrations postgres "$$DATABASE_URL" down
+	if [ -f .env ]; then set -a; . ./.env; set +a; fi; $(GOOSE) -dir migrations postgres "$$DATABASE_URL" down
 
 up:
 	docker compose --profile app up -d --build --wait

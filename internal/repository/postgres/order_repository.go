@@ -38,7 +38,7 @@ func (r *OrderRepository) Create(ctx context.Context, value order.Order) (order.
 	ctx, cancel := context.WithTimeout(ctx, r.timeout)
 	defer cancel()
 
-	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+	err := r.inTx(ctx, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx,
 			`INSERT INTO orders (status, total_price, created_at) VALUES ($1, $2, $3) RETURNING id`,
 			value.Status, value.TotalPrice, value.CreatedAt,
@@ -85,9 +85,6 @@ func (r *OrderRepository) List(ctx context.Context) ([]order.Order, error) {
 	if err := attachItems(ctx, r.pool, byID); err != nil {
 		return nil, err
 	}
-	if err := attachHistory(ctx, r.pool, byID); err != nil {
-		return nil, err
-	}
 	return orders, nil
 }
 
@@ -96,7 +93,7 @@ func (r *OrderRepository) Update(ctx context.Context, id int64, apply func(curre
 	defer cancel()
 
 	var updated order.Order
-	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+	err := r.inTx(ctx, func(tx pgx.Tx) error {
 		current, err := loadOrder(ctx, tx, selectOrderForUpdateSQL, id)
 		if err != nil {
 			return err
@@ -120,6 +117,26 @@ func (r *OrderRepository) Update(ctx context.Context, id int64, apply func(curre
 	return updated, nil
 }
 
+func (r *OrderRepository) inTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin transaction: %w", err)
+	}
+	finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), r.timeout)
+	defer cancel()
+
+	if err := fn(tx); err != nil {
+		if rollbackErr := tx.Rollback(finishCtx); rollbackErr != nil {
+			return errors.Join(err, fmt.Errorf("rollback: %w", rollbackErr))
+		}
+		return err
+	}
+	if err := tx.Commit(finishCtx); err != nil {
+		return fmt.Errorf("commit transaction: %w", err)
+	}
+	return nil
+}
+
 func loadOrder(ctx context.Context, q querier, query string, id int64) (order.Order, error) {
 	rows, err := q.Query(ctx, query, id)
 	if err != nil {
@@ -138,7 +155,7 @@ func loadOrder(ctx context.Context, q querier, query string, id int64) (order.Or
 	if err := attachItems(ctx, q, byID, id); err != nil {
 		return order.Order{}, err
 	}
-	if err := attachHistory(ctx, q, byID, id); err != nil {
+	if err := attachHistory(ctx, q, byID, []int64{id}); err != nil {
 		return order.Order{}, err
 	}
 	return found, nil
@@ -180,14 +197,9 @@ func attachItems(ctx context.Context, q querier, byID map[int64]*order.Order, on
 	return nil
 }
 
-func attachHistory(ctx context.Context, q querier, byID map[int64]*order.Order, only ...int64) error {
-	query := `SELECT order_id, status, changed_at FROM order_status_history ORDER BY order_id, id`
-	var args []any
-	if len(only) > 0 {
-		query = `SELECT order_id, status, changed_at FROM order_status_history WHERE order_id = ANY($1) ORDER BY order_id, id`
-		args = append(args, only)
-	}
-	rows, err := q.Query(ctx, query, args...)
+func attachHistory(ctx context.Context, q querier, byID map[int64]*order.Order, only []int64) error {
+	rows, err := q.Query(ctx,
+		`SELECT order_id, status, changed_at FROM order_status_history WHERE order_id = ANY($1) ORDER BY order_id, id`, only)
 	if err != nil {
 		return fmt.Errorf("select status history: %w", err)
 	}

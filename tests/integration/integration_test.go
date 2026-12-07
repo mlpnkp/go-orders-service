@@ -141,6 +141,7 @@ func TestRepositoryRoundTrip(t *testing.T) {
 
 	all, err := repo.List(ctx)
 	require.NoError(t, err)
+	created.History, second.History = nil, nil
 	assert.Equal(t, []order.Order{created, second}, all)
 
 	_, err = repo.GetByID(ctx, 999)
