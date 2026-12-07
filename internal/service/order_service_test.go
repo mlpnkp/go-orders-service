@@ -86,6 +86,14 @@ func keyboard() order.Item {
 	return order.Item{Name: "Keyboard", Quantity: 1, Price: 500000}
 }
 
+func keyboards(n int) []order.Item {
+	items := make([]order.Item, n)
+	for i := range items {
+		items[i] = keyboard()
+	}
+	return items
+}
+
 func createKeyboardOrder(t *testing.T, svc *service.OrderService) order.Order {
 	t.Helper()
 	created, err := svc.Create(context.Background(), order.CreateOrderInput{Items: []order.Item{keyboard()}})
@@ -109,6 +117,7 @@ func TestOrderServiceCreate(t *testing.T) {
 		},
 		{name: "nil items", items: nil, wantField: "items"},
 		{name: "empty items", items: []order.Item{}, wantField: "items"},
+		{name: "too many items", items: keyboards(101), wantField: "items"},
 		{name: "empty name", items: []order.Item{{Name: "", Quantity: 1, Price: 1}}, wantField: "items[0].name"},
 		{name: "blank name", items: []order.Item{keyboard(), {Name: "  ", Quantity: 1, Price: 1}}, wantField: "items[1].name"},
 		{name: "zero quantity", items: []order.Item{{Name: "Mouse", Quantity: 0, Price: 1}}, wantField: "items[0].quantity"},

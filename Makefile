@@ -10,7 +10,7 @@ test:
 	go test -race ./...
 
 cover:
-	go test ./internal/service/... -coverprofile=coverage.out
+	go test ./internal/... -coverprofile=coverage.out
 	go tool cover -func=coverage.out
 
 swagger:

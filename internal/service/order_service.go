@@ -93,9 +93,14 @@ func (s *OrderService) History(ctx context.Context, id int64) ([]order.StatusCha
 	return found.History, nil
 }
 
+const maxItems = 100
+
 func totalPrice(items []order.Item) (int64, error) {
 	if len(items) == 0 {
 		return 0, &order.ValidationError{Field: "items", Reason: "must contain at least one item"}
+	}
+	if len(items) > maxItems {
+		return 0, &order.ValidationError{Field: "items", Reason: fmt.Sprintf("must contain at most %d items", maxItems)}
 	}
 
 	var total int64

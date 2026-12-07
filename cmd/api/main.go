@@ -20,7 +20,7 @@ import (
 
 // @title        Order Service API
 // @version      1.0
-// @description  Backend service for orders: create orders, read one order or the list, change status and read status history. Data is kept in memory. Prices are integers in minor currency units, for example kopecks.
+// @description  Backend service for orders: create orders, read one order or the list, change status and read status history. Data is kept in memory. Prices are integers in minor currency units, for example kopecks. Every error uses the JSON body {"error","code"}. An unknown path returns 404 NOT_FOUND, an unsupported method returns 405 METHOD_NOT_ALLOWED with the Allow header.
 // @BasePath     /
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))

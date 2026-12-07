@@ -1,7 +1,7 @@
 {
     "swagger": "2.0",
     "info": {
-        "description": "Backend service for orders: create orders, read one order or the list, change status and read status history. Data is kept in memory. Prices are integers in minor currency units, for example kopecks.",
+        "description": "Backend service for orders: create orders, read one order or the list, change status and read status history. Data is kept in memory. Prices are integers in minor currency units, for example kopecks. Every error uses the JSON body {\"error\",\"code\"}. An unknown path returns 404 NOT_FOUND, an unsupported method returns 405 METHOD_NOT_ALLOWED with the Allow header.",
         "title": "Order Service API",
         "contact": {},
         "version": "1.0"
@@ -26,6 +26,12 @@
                             "items": {
                                 "$ref": "#/definitions/order.Order"
                             }
+                        }
+                    },
+                    "405": {
+                        "description": "METHOD_NOT_ALLOWED",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
                         }
                     },
                     "500": {
@@ -72,8 +78,20 @@
                             "$ref": "#/definitions/handler.errorResponse"
                         }
                     },
+                    "405": {
+                        "description": "METHOD_NOT_ALLOWED",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
+                        }
+                    },
                     "413": {
                         "description": "BODY_TOO_LARGE",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
+                        }
+                    },
+                    "415": {
+                        "description": "UNSUPPORTED_MEDIA_TYPE",
                         "schema": {
                             "$ref": "#/definitions/handler.errorResponse"
                         }
@@ -125,6 +143,12 @@
                             "$ref": "#/definitions/handler.errorResponse"
                         }
                     },
+                    "405": {
+                        "description": "METHOD_NOT_ALLOWED",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
+                        }
+                    },
                     "500": {
                         "description": "INTERNAL_ERROR",
                         "schema": {
@@ -172,6 +196,12 @@
                     },
                     "404": {
                         "description": "ORDER_NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
+                        }
+                    },
+                    "405": {
+                        "description": "METHOD_NOT_ALLOWED",
                         "schema": {
                             "$ref": "#/definitions/handler.errorResponse"
                         }
@@ -236,6 +266,12 @@
                             "$ref": "#/definitions/handler.errorResponse"
                         }
                     },
+                    "405": {
+                        "description": "METHOD_NOT_ALLOWED",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
+                        }
+                    },
                     "409": {
                         "description": "INVALID_STATUS_TRANSITION",
                         "schema": {
@@ -244,6 +280,12 @@
                     },
                     "413": {
                         "description": "BODY_TOO_LARGE",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
+                        }
+                    },
+                    "415": {
+                        "description": "UNSUPPORTED_MEDIA_TYPE",
                         "schema": {
                             "$ref": "#/definitions/handler.errorResponse"
                         }
@@ -272,6 +314,12 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/handler.healthResponse"
+                        }
+                    },
+                    "405": {
+                        "description": "METHOD_NOT_ALLOWED",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
                         }
                     }
                 }

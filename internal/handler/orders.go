@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"strconv"
 
@@ -21,6 +22,7 @@ const maxBodyBytes = 1 << 20
 // @Tags         health
 // @Produce      json
 // @Success      200  {object}  healthResponse
+// @Failure      405  {object}  errorResponse  "METHOD_NOT_ALLOWED"
 // @Router       /health [get]
 func (h *api) health(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, healthResponse{Status: "ok"})
@@ -35,6 +37,8 @@ func (h *api) health(w http.ResponseWriter, _ *http.Request) {
 // @Success      201      {object}  order.Order
 // @Failure      400      {object}  errorResponse  "INVALID_JSON or VALIDATION_ERROR"
 // @Failure      413      {object}  errorResponse  "BODY_TOO_LARGE"
+// @Failure      415      {object}  errorResponse  "UNSUPPORTED_MEDIA_TYPE"
+// @Failure      405      {object}  errorResponse  "METHOD_NOT_ALLOWED"
 // @Failure      500      {object}  errorResponse  "INTERNAL_ERROR"
 // @Router       /api/v1/orders [post]
 func (h *api) createOrder(w http.ResponseWriter, r *http.Request) {
@@ -55,6 +59,7 @@ func (h *api) createOrder(w http.ResponseWriter, r *http.Request) {
 // @Tags         orders
 // @Produce      json
 // @Success      200  {array}   order.Order
+// @Failure      405  {object}  errorResponse  "METHOD_NOT_ALLOWED"
 // @Failure      500  {object}  errorResponse  "INTERNAL_ERROR"
 // @Router       /api/v1/orders [get]
 func (h *api) listOrders(w http.ResponseWriter, r *http.Request) {
@@ -73,6 +78,7 @@ func (h *api) listOrders(w http.ResponseWriter, r *http.Request) {
 // @Success      200  {object}  order.Order
 // @Failure      400  {object}  errorResponse  "INVALID_ID"
 // @Failure      404  {object}  errorResponse  "ORDER_NOT_FOUND"
+// @Failure      405  {object}  errorResponse  "METHOD_NOT_ALLOWED"
 // @Failure      500  {object}  errorResponse  "INTERNAL_ERROR"
 // @Router       /api/v1/orders/{id} [get]
 func (h *api) getOrder(w http.ResponseWriter, r *http.Request) {
@@ -100,6 +106,8 @@ func (h *api) getOrder(w http.ResponseWriter, r *http.Request) {
 // @Failure      404      {object}  errorResponse  "ORDER_NOT_FOUND"
 // @Failure      413      {object}  errorResponse  "BODY_TOO_LARGE"
 // @Failure      409      {object}  errorResponse  "INVALID_STATUS_TRANSITION"
+// @Failure      415      {object}  errorResponse  "UNSUPPORTED_MEDIA_TYPE"
+// @Failure      405      {object}  errorResponse  "METHOD_NOT_ALLOWED"
 // @Failure      500      {object}  errorResponse  "INTERNAL_ERROR"
 // @Router       /api/v1/orders/{id}/status [patch]
 func (h *api) updateStatus(w http.ResponseWriter, r *http.Request) {
@@ -127,6 +135,7 @@ func (h *api) updateStatus(w http.ResponseWriter, r *http.Request) {
 // @Success      200  {array}   order.StatusChange
 // @Failure      400  {object}  errorResponse  "INVALID_ID"
 // @Failure      404  {object}  errorResponse  "ORDER_NOT_FOUND"
+// @Failure      405  {object}  errorResponse  "METHOD_NOT_ALLOWED"
 // @Failure      500  {object}  errorResponse  "INTERNAL_ERROR"
 // @Router       /api/v1/orders/{id}/history [get]
 func (h *api) orderHistory(w http.ResponseWriter, r *http.Request) {
@@ -154,6 +163,10 @@ func parseID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 
 func decodeJSON[T any](w http.ResponseWriter, r *http.Request) (T, bool) {
 	var zero T
+	if mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mediaType != "application/json" {
+		writeError(w, http.StatusUnsupportedMediaType, codeUnsupportedMediaType, "Content-Type must be application/json")
+		return zero, false
+	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {

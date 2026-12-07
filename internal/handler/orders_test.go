@@ -55,6 +55,7 @@ func TestRouterStatusCodes(t *testing.T) {
 		wantStatus int
 		wantCode   string
 		wantAllow  []string
+		mediaType  string
 	}{
 		{name: "health", method: http.MethodGet, path: "/health", wantStatus: http.StatusOK},
 		{name: "health head", method: http.MethodHead, path: "/health", wantStatus: http.StatusOK},
@@ -63,6 +64,9 @@ func TestRouterStatusCodes(t *testing.T) {
 		{name: "get", method: http.MethodGet, path: "/api/v1/orders/1", wantStatus: http.StatusOK},
 		{name: "update status", method: http.MethodPatch, path: "/api/v1/orders/1/status", body: `{"status":"processing"}`, wantStatus: http.StatusOK},
 		{name: "history", method: http.MethodGet, path: "/api/v1/orders/1/history", wantStatus: http.StatusOK},
+		{name: "json with charset", method: http.MethodPost, path: "/api/v1/orders", body: validOrder, mediaType: "application/json; charset=utf-8", wantStatus: http.StatusCreated},
+		{name: "missing content type", method: http.MethodPost, path: "/api/v1/orders", body: validOrder, mediaType: "-", wantStatus: http.StatusUnsupportedMediaType, wantCode: codeUnsupportedMediaType},
+		{name: "text content type", method: http.MethodPatch, path: "/api/v1/orders/1/status", body: `{"status":"processing"}`, mediaType: "text/plain", wantStatus: http.StatusUnsupportedMediaType, wantCode: codeUnsupportedMediaType},
 		{name: "broken json", method: http.MethodPost, path: "/api/v1/orders", body: `{"items":`, wantStatus: http.StatusBadRequest, wantCode: codeInvalidJSON},
 		{name: "unknown field", method: http.MethodPost, path: "/api/v1/orders", body: `{"items":[],"x":1}`, wantStatus: http.StatusBadRequest, wantCode: codeInvalidJSON},
 		{name: "two objects", method: http.MethodPost, path: "/api/v1/orders", body: validOrder + validOrder, wantStatus: http.StatusBadRequest, wantCode: codeInvalidJSON},
@@ -90,7 +94,15 @@ func TestRouterStatusCodes(t *testing.T) {
 			router := NewRouter(stubService{err: tt.serviceErr}, slog.New(slog.NewJSONHandler(io.Discard, nil)))
 			rec := httptest.NewRecorder()
 
-			router.ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.body)))
+			req := httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.body))
+			switch {
+			case tt.mediaType == "-":
+			case tt.mediaType != "":
+				req.Header.Set("Content-Type", tt.mediaType)
+			case tt.body != "":
+				req.Header.Set("Content-Type", "application/json")
+			}
+			router.ServeHTTP(rec, req)
 
 			assert.Equal(t, tt.wantStatus, rec.Code)
 			assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))

@@ -35,6 +35,12 @@ const docTemplate = `{
                             }
                         }
                     },
+                    "405": {
+                        "description": "METHOD_NOT_ALLOWED",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
+                        }
+                    },
                     "500": {
                         "description": "INTERNAL_ERROR",
                         "schema": {
@@ -79,8 +85,20 @@ const docTemplate = `{
                             "$ref": "#/definitions/handler.errorResponse"
                         }
                     },
+                    "405": {
+                        "description": "METHOD_NOT_ALLOWED",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
+                        }
+                    },
                     "413": {
                         "description": "BODY_TOO_LARGE",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
+                        }
+                    },
+                    "415": {
+                        "description": "UNSUPPORTED_MEDIA_TYPE",
                         "schema": {
                             "$ref": "#/definitions/handler.errorResponse"
                         }
@@ -132,6 +150,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/handler.errorResponse"
                         }
                     },
+                    "405": {
+                        "description": "METHOD_NOT_ALLOWED",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
+                        }
+                    },
                     "500": {
                         "description": "INTERNAL_ERROR",
                         "schema": {
@@ -179,6 +203,12 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "ORDER_NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
+                        }
+                    },
+                    "405": {
+                        "description": "METHOD_NOT_ALLOWED",
                         "schema": {
                             "$ref": "#/definitions/handler.errorResponse"
                         }
@@ -243,6 +273,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/handler.errorResponse"
                         }
                     },
+                    "405": {
+                        "description": "METHOD_NOT_ALLOWED",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
+                        }
+                    },
                     "409": {
                         "description": "INVALID_STATUS_TRANSITION",
                         "schema": {
@@ -251,6 +287,12 @@ const docTemplate = `{
                     },
                     "413": {
                         "description": "BODY_TOO_LARGE",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
+                        }
+                    },
+                    "415": {
+                        "description": "UNSUPPORTED_MEDIA_TYPE",
                         "schema": {
                             "$ref": "#/definitions/handler.errorResponse"
                         }
@@ -279,6 +321,12 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/handler.healthResponse"
+                        }
+                    },
+                    "405": {
+                        "description": "METHOD_NOT_ALLOWED",
+                        "schema": {
+                            "$ref": "#/definitions/handler.errorResponse"
                         }
                     }
                 }
@@ -440,7 +488,7 @@ var SwaggerInfo = &swag.Spec{
 	BasePath:         "/",
 	Schemes:          []string{},
 	Title:            "Order Service API",
-	Description:      "Backend service for orders: create orders, read one order or the list, change status and read status history. Data is kept in memory. Prices are integers in minor currency units, for example kopecks.",
+	Description:      "Backend service for orders: create orders, read one order or the list, change status and read status history. Data is kept in memory. Prices are integers in minor currency units, for example kopecks. Every error uses the JSON body {\"error\",\"code\"}. An unknown path returns 404 NOT_FOUND, an unsupported method returns 405 METHOD_NOT_ALLOWED with the Allow header.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

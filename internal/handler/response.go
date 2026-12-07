@@ -20,6 +20,7 @@ const (
 	codeInternalError           = "INTERNAL_ERROR"
 	codeNotFound                = "NOT_FOUND"
 	codeMethodNotAllowed        = "METHOD_NOT_ALLOWED"
+	codeUnsupportedMediaType    = "UNSUPPORTED_MEDIA_TYPE"
 )
 
 type errorResponse struct {

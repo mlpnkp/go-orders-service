@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -10,20 +11,22 @@ import (
 )
 
 type OrderRepository struct {
-	mu    sync.RWMutex
-	items []order.Order
+	mu     sync.RWMutex
+	orders map[int64]order.Order
+	lastID int64
 }
 
 func NewOrderRepository() *OrderRepository {
-	return &OrderRepository{}
+	return &OrderRepository{orders: make(map[int64]order.Order)}
 }
 
 func (r *OrderRepository) Create(_ context.Context, value order.Order) (order.Order, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	value.ID = int64(len(r.items)) + 1
-	r.items = append(r.items, clone(value))
+	r.lastID++
+	value.ID = r.lastID
+	r.orders[value.ID] = clone(value)
 	return value, nil
 }
 
@@ -31,21 +34,22 @@ func (r *OrderRepository) GetByID(_ context.Context, id int64) (order.Order, err
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
-	i, err := r.index(id)
-	if err != nil {
-		return order.Order{}, err
+	stored, ok := r.orders[id]
+	if !ok {
+		return order.Order{}, fmt.Errorf("order %d: %w", id, order.ErrOrderNotFound)
 	}
-	return clone(r.items[i]), nil
+	return clone(stored), nil
 }
 
 func (r *OrderRepository) List(_ context.Context) ([]order.Order, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
-	result := make([]order.Order, 0, len(r.items))
-	for _, item := range r.items {
-		result = append(result, clone(item))
+	result := make([]order.Order, 0, len(r.orders))
+	for _, stored := range r.orders {
+		result = append(result, clone(stored))
 	}
+	slices.SortFunc(result, func(a, b order.Order) int { return cmp.Compare(a.ID, b.ID) })
 	return result, nil
 }
 
@@ -53,19 +57,11 @@ func (r *OrderRepository) Update(_ context.Context, value order.Order) (order.Or
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	i, err := r.index(value.ID)
-	if err != nil {
-		return order.Order{}, err
+	if _, ok := r.orders[value.ID]; !ok {
+		return order.Order{}, fmt.Errorf("order %d: %w", value.ID, order.ErrOrderNotFound)
 	}
-	r.items[i] = clone(value)
+	r.orders[value.ID] = clone(value)
 	return value, nil
-}
-
-func (r *OrderRepository) index(id int64) (int, error) {
-	if id < 1 || id > int64(len(r.items)) {
-		return 0, fmt.Errorf("order %d: %w", id, order.ErrOrderNotFound)
-	}
-	return int(id - 1), nil
 }
 
 func clone(o order.Order) order.Order {
