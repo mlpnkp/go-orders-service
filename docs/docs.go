@@ -483,12 +483,12 @@ const docTemplate = `{
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "1.0",
+	Version:          "2.0",
 	Host:             "",
 	BasePath:         "/",
 	Schemes:          []string{},
 	Title:            "Order Service API",
-	Description:      "Backend service for orders: create orders, read one order or the list, change status and read status history. Data is kept in memory. Prices are integers in minor currency units, for example kopecks. Every error uses the JSON body {\"error\",\"code\"}. An unknown path returns 404 NOT_FOUND, an unsupported method returns 405 METHOD_NOT_ALLOWED with the Allow header.",
+	Description:      "Backend service for orders: create orders, read one order or the list, change status and read status history. Data is stored in PostgreSQL. Prices are integers in minor currency units, for example kopecks. Every error uses the JSON body {\"error\",\"code\"}. An unknown path returns 404 NOT_FOUND, an unsupported method returns 405 METHOD_NOT_ALLOWED with the Allow header.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

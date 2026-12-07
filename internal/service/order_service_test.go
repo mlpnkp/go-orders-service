@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -11,7 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"example.com/order-service/internal/order"
-	"example.com/order-service/internal/repository/memory"
 	"example.com/order-service/internal/service"
 )
 
@@ -21,7 +21,8 @@ var (
 )
 
 type fakeRepository struct {
-	*memory.OrderRepository
+	orders    map[int64]order.Order
+	lastID    int64
 	createErr error
 	getErr    error
 	listErr   error
@@ -29,42 +30,76 @@ type fakeRepository struct {
 }
 
 func newFakeRepository() *fakeRepository {
-	return &fakeRepository{OrderRepository: memory.NewOrderRepository()}
+	return &fakeRepository{orders: make(map[int64]order.Order)}
 }
 
-func (r *fakeRepository) Create(ctx context.Context, value order.Order) (order.Order, error) {
+func (r *fakeRepository) Create(_ context.Context, value order.Order) (order.Order, error) {
 	if r.createErr != nil {
 		return order.Order{}, r.createErr
 	}
-	return r.OrderRepository.Create(ctx, value)
+	r.lastID++
+	value.ID = r.lastID
+	r.orders[value.ID] = cloneOrder(value)
+	return value, nil
 }
 
-func (r *fakeRepository) GetByID(ctx context.Context, id int64) (order.Order, error) {
+func (r *fakeRepository) GetByID(_ context.Context, id int64) (order.Order, error) {
 	if r.getErr != nil {
 		return order.Order{}, r.getErr
 	}
-	return r.OrderRepository.GetByID(ctx, id)
+	return r.find(id)
 }
 
-func (r *fakeRepository) List(ctx context.Context) ([]order.Order, error) {
+func (r *fakeRepository) List(_ context.Context) ([]order.Order, error) {
 	if r.listErr != nil {
 		return nil, r.listErr
 	}
-	return r.OrderRepository.List(ctx)
+	result := make([]order.Order, 0, len(r.orders))
+	for id := int64(1); id <= r.lastID; id++ {
+		if stored, ok := r.orders[id]; ok {
+			result = append(result, cloneOrder(stored))
+		}
+	}
+	return result, nil
 }
 
-func (r *fakeRepository) Update(ctx context.Context, value order.Order) (order.Order, error) {
+func (r *fakeRepository) Update(_ context.Context, id int64, apply func(current *order.Order) error) (order.Order, error) {
+	if r.getErr != nil {
+		return order.Order{}, r.getErr
+	}
+	current, err := r.find(id)
+	if err != nil {
+		return order.Order{}, err
+	}
+	if err := apply(&current); err != nil {
+		return order.Order{}, err
+	}
 	if r.updateErr != nil {
 		return order.Order{}, r.updateErr
 	}
-	return r.OrderRepository.Update(ctx, value)
+	r.orders[id] = cloneOrder(current)
+	return current, nil
+}
+
+func (r *fakeRepository) find(id int64) (order.Order, error) {
+	stored, ok := r.orders[id]
+	if !ok {
+		return order.Order{}, order.ErrOrderNotFound
+	}
+	return cloneOrder(stored), nil
 }
 
 func (r *fakeRepository) stored(t *testing.T, id int64) order.Order {
 	t.Helper()
-	value, err := r.OrderRepository.GetByID(context.Background(), id)
+	value, err := r.find(id)
 	require.NoError(t, err)
 	return value
+}
+
+func cloneOrder(o order.Order) order.Order {
+	o.Items = slices.Clone(o.Items)
+	o.History = slices.Clone(o.History)
+	return o
 }
 
 type stepClock struct {
@@ -374,7 +409,7 @@ func TestOrderServiceHistoryMissingOrder(t *testing.T) {
 
 func mustList(t *testing.T, repo *fakeRepository) []order.Order {
 	t.Helper()
-	orders, err := repo.OrderRepository.List(context.Background())
+	orders, err := repo.List(context.Background())
 	require.NoError(t, err)
 	return orders
 }

@@ -6,7 +6,6 @@ import (
 	"math"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"example.com/order-service/internal/order"
@@ -15,7 +14,6 @@ import (
 type OrderService struct {
 	repository order.Repository
 	now        func() time.Time
-	mu         sync.Mutex
 }
 
 func NewOrderService(repository order.Repository, now func() time.Time) *OrderService {
@@ -28,7 +26,7 @@ func (s *OrderService) Create(ctx context.Context, input order.CreateOrderInput)
 		return order.Order{}, err
 	}
 
-	createdAt := s.now().UTC()
+	createdAt := s.timestamp()
 	created, err := s.repository.Create(ctx, order.Order{
 		Items:      slices.Clone(input.Items),
 		TotalPrice: total,
@@ -59,26 +57,17 @@ func (s *OrderService) List(ctx context.Context) ([]order.Order, error) {
 }
 
 func (s *OrderService) UpdateStatus(ctx context.Context, id int64, status order.Status) (order.Order, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	current, err := s.repository.GetByID(ctx, id)
-	if err != nil {
-		return order.Order{}, fmt.Errorf("update order %d: %w", id, err)
-	}
-	if !status.Valid() {
-		return order.Order{}, fmt.Errorf("update order %d to %q: %w", id, status, order.ErrInvalidStatus)
-	}
-	if !current.Status.CanTransitionTo(status) {
-		return order.Order{}, fmt.Errorf("update order %d from %q to %q: %w",
-			id, current.Status, status, order.ErrInvalidStatusTransition)
-	}
-
-	current.Status = status
-	current.History = append(current.History,
-		order.StatusChange{Status: status, ChangedAt: s.now().UTC()})
-
-	updated, err := s.repository.Update(ctx, current)
+	updated, err := s.repository.Update(ctx, id, func(current *order.Order) error {
+		if !status.Valid() {
+			return fmt.Errorf("status %q: %w", status, order.ErrInvalidStatus)
+		}
+		if !current.Status.CanTransitionTo(status) {
+			return fmt.Errorf("from %q to %q: %w", current.Status, status, order.ErrInvalidStatusTransition)
+		}
+		current.Status = status
+		current.History = append(current.History, order.StatusChange{Status: status, ChangedAt: s.timestamp()})
+		return nil
+	})
 	if err != nil {
 		return order.Order{}, fmt.Errorf("update order %d: %w", id, err)
 	}
@@ -91,6 +80,10 @@ func (s *OrderService) History(ctx context.Context, id int64) ([]order.StatusCha
 		return nil, fmt.Errorf("get history of order %d: %w", id, err)
 	}
 	return found.History, nil
+}
+
+func (s *OrderService) timestamp() time.Time {
+	return s.now().UTC().Truncate(time.Microsecond)
 }
 
 const maxItems = 100
